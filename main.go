@@ -15,14 +15,49 @@ type Contact struct {
 	Email string
 }
 
-// contacts stocke les contacts en mémoire (clé = ID)
-var contacts = make(map[int]Contact)
+// NewContact est un constructeur qui valide les données
+// et retourne un pointeur vers Contact.
+func NewContact(id int, name, email string) (*Contact, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("l'ID doit être strictement positif")
+	}
+	if strings.TrimSpace(name) == "" {
+		return nil, fmt.Errorf("le nom est obligatoire")
+	}
+	if strings.TrimSpace(email) == "" || !strings.Contains(email, "@") {
+		return nil, fmt.Errorf("email invalide")
+	}
+
+	return &Contact{
+		ID:    id,
+		Name:  name,
+		Email: email,
+	}, nil
+}
+
+// Display affiche un contact (méthode sur Contact).
+func (c *Contact) Display() {
+	fmt.Printf("ID: %d | Nom: %s | Email: %s\n", c.ID, c.Name, c.Email)
+}
+
+// Update met à jour les infos d'un contact (méthode sur Contact).
+func (c *Contact) Update(newName, newEmail string) {
+	if strings.TrimSpace(newName) != "" {
+		c.Name = newName
+	}
+	if strings.TrimSpace(newEmail) != "" {
+		c.Email = newEmail
+	}
+}
+
+// contacts stocke les contacts en mémoire (clé = ID, valeur = *Contact).
+var contacts = make(map[int]*Contact)
 
 func main() {
 	reader := bufio.NewReader(os.Stdin)
 
 	for {
-		fmt.Println("=== Mini-CRM ===")
+		fmt.Println("=== Mini-CRM (v2) ===")
 		fmt.Println("1) Ajouter un contact")
 		fmt.Println("2) Lister les contacts")
 		fmt.Println("3) Supprimer un contact")
@@ -51,7 +86,7 @@ func main() {
 	}
 }
 
-// addContact ajoute un contact en demandant les informations à l'utilisateur.
+// addContact crée un Contact avec NewContact et l'ajoute à la map.
 func addContact(reader *bufio.Reader) {
 	fmt.Print("ID : ")
 	idStr, _ := reader.ReadString('\n')
@@ -59,6 +94,11 @@ func addContact(reader *bufio.Reader) {
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
 		fmt.Println("❌ ID invalide (doit être un nombre)")
+		return
+	}
+
+	if _, ok := contacts[id]; ok {
+		fmt.Println("⚠️ Un contact avec cet ID existe déjà.")
 		return
 	}
 
@@ -70,18 +110,17 @@ func addContact(reader *bufio.Reader) {
 	email, _ := reader.ReadString('\n')
 	email = strings.TrimSpace(email)
 
-	// comma ok idiom : vérifier si l'ID existe déjà
-	if _, ok := contacts[id]; ok {
-		fmt.Println("⚠️ Un contact avec cet ID existe déjà.")
+	c, err := NewContact(id, name, email)
+	if err != nil {
+		fmt.Println("❌ Erreur lors de la création du contact :", err)
 		return
 	}
 
-	c := Contact{ID: id, Name: name, Email: email}
 	contacts[id] = c
 	fmt.Println("✅ Contact ajouté avec succès.\n")
 }
 
-// listContacts affiche tous les contacts.
+// listContacts affiche tous les contacts en utilisant la méthode Display().
 func listContacts() {
 	if len(contacts) == 0 {
 		fmt.Println("Aucun contact enregistré.\n")
@@ -90,7 +129,7 @@ func listContacts() {
 
 	fmt.Println("=== Liste des contacts ===")
 	for _, c := range contacts {
-		fmt.Printf("ID: %d | Nom: %s | Email: %s\n", c.ID, c.Name, c.Email)
+		c.Display()
 	}
 	fmt.Println()
 }
@@ -106,7 +145,6 @@ func deleteContact(reader *bufio.Reader) {
 		return
 	}
 
-	// comma ok idiom : vérifier si l'ID existe
 	if _, ok := contacts[id]; !ok {
 		fmt.Println("⚠️ Aucun contact avec cet ID.")
 		return
@@ -116,7 +154,7 @@ func deleteContact(reader *bufio.Reader) {
 	fmt.Println("✅ Contact supprimé.\n")
 }
 
-// updateContact met à jour un contact existant.
+// updateContact récupère un *Contact et appelle sa méthode Update().
 func updateContact(reader *bufio.Reader) {
 	fmt.Print("ID du contact à modifier : ")
 	idStr, _ := reader.ReadString('\n')
@@ -127,7 +165,7 @@ func updateContact(reader *bufio.Reader) {
 		return
 	}
 
-	c, ok := contacts[id] // comma ok idiom
+	c, ok := contacts[id]
 	if !ok {
 		fmt.Println("⚠️ Aucun contact avec cet ID.")
 		return
@@ -136,20 +174,13 @@ func updateContact(reader *bufio.Reader) {
 	fmt.Printf("Nouveau nom (actuel: %s) : ", c.Name)
 	name, _ := reader.ReadString('\n')
 	name = strings.TrimSpace(name)
-	if name == "" {
-		name = c.Name
-	}
 
 	fmt.Printf("Nouvel email (actuel: %s) : ", c.Email)
 	email, _ := reader.ReadString('\n')
 	email = strings.TrimSpace(email)
-	if email == "" {
-		email = c.Email
-	}
 
-	c.Name = name
-	c.Email = email
-	contacts[id] = c
+	c.Update(name, email)
 	fmt.Println("✅ Contact mis à jour.\n")
 }
+
 
